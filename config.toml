@@ -1,0 +1,67 @@
+# Van jong naar oud
+leeftijdsvolgorde = ["X12-1", "X14-1", "M16-1", "M18-1", "M22-1", "MSE-1"]
+
+[vereniging]
+naam = "BV Lisse"
+organisatie_id = "c227eecf-f471-4d93-9541-c7ef525d1523"
+bond_id = "52cfa65e-9782-4a81-ab35-e2f981fcb7a9"
+
+[tijden]
+wedstrijdduur_minuten = 120
+reistijd_minuten = 90
+aansluitend_minuten = 60
+# Harde limiet per rekenstap, als vangnet
+rekentijd_seconden = 60
+# Zoeklimiet per stap (herhaalbaar); hoger is mogelijk beter maar trager
+max_knopen = 2000
+
+[punten]
+basis = 1.0
+toeslag_speciaal_komen = 0.5
+toeslag_ouder_team = 0.5
+
+# Beginwaarden per team; wijzigingen in de app gaan hiervoor
+[teams."X12-1"]
+doet_taken = true
+tafelen = true
+fluiten = []
+voorkeur = "geen"
+eigen_tafelen = true
+
+[teams."X14-1"]
+doet_taken = true
+tafelen = true
+fluiten = []
+voorkeur = "geen"
+eigen_tafelen = false
+
+[teams."M16-1"]
+doet_taken = true
+tafelen = true
+fluiten = []
+voorkeur = "geen"
+eigen_tafelen = false
+
+[teams."M18-1"]
+doet_taken = true
+tafelen = true
+fluiten = ["X12-1", "X14-1", "M16-1"]
+voorkeur = "fluiten"
+eigen_tafelen = false
+
+[teams."M22-1"]
+doet_taken = true
+tafelen = true
+fluiten = ["X12-1", "X14-1", "M16-1", "M18-1", "MSE-1"]
+voorkeur = "fluiten"
+eigen_tafelen = false
+
+[teams."MSE-1"]
+doet_taken = true
+tafelen = true
+fluiten = ["X12-1", "X14-1", "M16-1", "M18-1", "M22-1"]
+voorkeur = "fluiten"
+eigen_tafelen = false
+
+# Uitzonderingen voor teamnamen, bijvoorbeeld "Heren 1" = "MSE-1"
+[teamnamen]
