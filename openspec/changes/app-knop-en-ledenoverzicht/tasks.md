@@ -17,6 +17,8 @@
 - [x] 2.6 Bouw het venster met Openen en Afsluiten en controleer op de Mac dat de server start zonder uitvoerkanaal, stopt bij sluiten en bij geforceerd stoppen, en dat een al draaiende app alleen wordt geopend
 - [x] 2.7 Beschrijf in `README.md` voor Mac en Windows apart het installeren (ook Python en `.venv`), starten, afsluiten en opnieuw installeren na verplaatsen, en hoe gegevens naar een andere computer gaan; pas de rekentijd aan naar ongeveer anderhalve minuut vermeld dat Windows nog niet is gecontroleerd, en voer de Mac-opdrachten letterlijk uit
 
+- [x] 2.8 Zet `Installeren.command` en `Installeren.bat` in de hoofdmap en controleer op de Mac in een schone kopie de eerste installatie, opnieuw installeren, een onwerkbare omgeving en ontbrekende Python
+
 ## 3. Leden toevoegen
 
 - [x] 3.1 Sla toegevoegde leden apart op, voeg ze samen met de Excel-leden en controleer met tests dat ze herstarten en opnieuw inlezen overleven en meedoen in een voorstel

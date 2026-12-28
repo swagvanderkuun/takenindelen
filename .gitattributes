@@ -1,0 +1,3 @@
+# Windows-bestanden hebben Windows-regeleinden nodig, ook in een ZIP van GitHub
+*.bat text eol=crlf
+*.command text eol=lf

@@ -43,6 +43,21 @@ Het systeem SHALL met één opdracht, gelijk op beide systemen, het pictogram in
 - **WHEN** op de installatieplek al iets anders met die naam staat
 - **THEN** laat de installatie dat ongemoeid en meldt zij dit
 
+### Requirement: Installeren met een dubbelklik
+Het systeem SHALL in de hoofdmap voor Mac en voor Windows een bestand bieden dat met een dubbelklik alles installeert: de omgeving, de onderdelen en het pictogram. Het wist geen bestaande mappen of gegevens.
+
+#### Scenario: Eerste installatie
+- **WHEN** Python 3.13 aanwezig is en de gebruiker dubbelklikt op het installatiebestand
+- **THEN** staat daarna het pictogram klaar, zonder dat de gebruiker een opdracht hoeft te typen
+
+#### Scenario: Python ontbreekt
+- **WHEN** Python 3.13 niet aanwezig is
+- **THEN** legt het venster uit wat er ontbreekt, opent het de downloadpagina en wijzigt het niets
+
+#### Scenario: Omgeving van een andere computer
+- **WHEN** de map een omgeving bevat die hier niet werkt
+- **THEN** zet de installatie die opzij en maakt een nieuwe
+
 ### Requirement: App draait al
 Het systeem SHALL bij het openen van het pictogram geen tweede exemplaar starten als de app al draait, maar de draaiende app in de browser tonen.
 

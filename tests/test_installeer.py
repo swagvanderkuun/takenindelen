@@ -87,3 +87,16 @@ def test_venster_meldt_bezette_poort(vreemd_programma):
     geopend, meldingen = [], []
     V.main(["--poort", str(vreemd_programma)], openen=geopend.append, melding=meldingen.append)
     assert geopend == [] and "in gebruik" in meldingen[0]
+
+
+def test_installatiebestanden_in_de_hoofdmap():
+    bat = (S.PROJECT / "Installeren.bat").read_bytes()
+    assert bat.isascii() and b"\n" not in bat.replace(b"\r\n", b"")  # Windows-regeleinden
+    command = S.PROJECT / "Installeren.command"
+    assert b"\r" not in command.read_bytes()
+    if os.name != "nt":
+        assert os.access(command, os.X_OK)
+        subprocess.run(["bash", "-n", str(command)], check=True)
+    for tekst in (bat.decode(), command.read_text(encoding="utf-8")):
+        assert "-m taken.installeer" in tekst and "requirements.txt" in tekst
+        assert "rmdir" not in tekst and "rm -" not in tekst  # niets wissen

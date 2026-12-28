@@ -2,35 +2,22 @@
 
 Lokale app die scheidsrechters en tafelaars indeelt voor de thuiswedstrijden van BV Lisse.
 
-## Installeren op een Mac
+## Installeren
 
-Eén keer per computer, in Terminal vanuit de projectmap. Nodig is Python 3.13
-(of een nieuwere versie waarvoor OR-Tools bestaat).
+Eén keer per computer. Nodig: [Python 3.13](https://www.python.org/downloads/),
+internet en deze projectmap op een vaste plek.
 
-```sh
-python3 -m venv .venv          # niet nodig als .venv al bestaat
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python -m taken.installeer
-```
-
-Daarna staat **Takenindeling** in `~/Applications`, Launchpad en Spotlight. Sleep
-haar naar het Dock als je wilt.
-
-## Installeren op Windows
+- **Mac:** dubbelklik op `Installeren.command`. Weigert macOS het bestand omdat
+  het van internet komt, klik er dan met rechts op en kies **Open**, of sta het
+  toe via Systeeminstellingen > Privacy en beveiliging.
+- **Windows** (10 of 11, 64-bits): dubbelklik op `Installeren.bat`. Kies bij
+  Windows-beveiliging **Meer informatie > Toch uitvoeren**. Vink bij het
+  installeren van Python "tcl/tk" aan.
 
 > De Windows-versie is nog niet op een Windows-computer gecontroleerd.
 
-Voor Windows 10 of 11 (64-bits Intel/AMD). Installeer Python 3.13 van python.org
-(met "tcl/tk" aangevinkt) en zet de projectmap op de computer. Daarna één keer in
-PowerShell vanuit de projectmap:
-
-```powershell
-py -3.13 -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m taken.installeer
-```
-
-Daarna staat **Takenindeling** op het bureaublad en in het Startmenu.
+Daarna staat **Takenindeling** op de Mac in `~/Applications` (Launchpad en
+Spotlight) en op Windows op het bureaublad en in het Startmenu.
 
 ## Starten en afsluiten
 
