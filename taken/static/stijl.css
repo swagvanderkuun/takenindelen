@@ -40,3 +40,6 @@ tr.detail>td{background:var(--vlak)}
 details{margin:8px 0}summary{cursor:pointer;margin-bottom:8px}
 input[type=number]{width:6em}
 #ledenoverzicht{margin-top:8px}
+
+#zwaarte table{width:auto}#zwaarte select{width:6em}
+.aangepast{margin:6px 0}

@@ -10,15 +10,21 @@ bond_id = "52cfa65e-9782-4a81-ab35-e2f981fcb7a9"
 wedstrijdduur_minuten = 120
 reistijd_minuten = 90
 aansluitend_minuten = 60
-# Harde limiet per rekenstap, als vangnet
-rekentijd_seconden = 60
+# Vangnet per rekenstap; alleen een erg trage computer haalt dit
+rekentijd_seconden = 120
 # Zoeklimiet per stap (herhaalbaar); hoger is mogelijk beter maar trager
-max_knopen = 2000
+max_knopen = 300
 
-[punten]
-basis = 1.0
-toeslag_speciaal_komen = 0.5
-toeslag_ouder_team = 0.5
+# Beginwaarden van de zwaarte van een taak: 1, 1.5, 2, 2.5 of 3; aanpassen kan in de app.
+# Een gewone taak telt altijd 1.
+[punten.fluiten]
+geen_thuiswedstrijd = 1.5
+niet_aansluitend = 1.0
+ouder_team = 1.5
+
+[punten.tafelen]
+geen_thuiswedstrijd = 1.5
+niet_aansluitend = 1.0
 
 # Beginwaarden per team; wijzigingen in de app gaan hiervoor
 [teams."X12-1"]

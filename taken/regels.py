@@ -3,6 +3,7 @@
 Dit is de enige plek waar de indelingsregels staan: solver, keuzelijst en
 markeringen gebruiken allemaal deze functies.
 """
+from .config import BASIS, MAXIMUM
 from .teams import sleutel as teamsleutel
 
 VELDEN = ("doet_taken", "tafelen", "fluiten", "voorkeur", "eigen_tafelen", "bezet")
@@ -60,8 +61,9 @@ def overlapt(a, b):
 class Programma:
     """De wedstrijden, geordend per datum en team."""
 
-    def __init__(self, wedstrijden, config):
+    def __init__(self, wedstrijden, config, zwaarte=None):
         self.config = config
+        self.zwaarte = zwaarte or config["punten"]
         self.wedstrijden = {w["id"]: w for w in wedstrijden}
         self.per_dag = {}
         for w in wedstrijden:
@@ -142,15 +144,20 @@ def botst(plek_a, plek_b, programma):
 
 def punten(lid, plek, programma):
     """Opbouw in honderdsten: basis en eventuele toeslagen."""
-    config = programma.config
     w = programma.wedstrijden[plek["wedstrijd"]]
-    opbouw = {"basis": config["punten"]["basis"]}
+    zwaarte = programma.zwaarte[plek["soort"]]
+    opbouw = {"basis": BASIS}
     if not programma.thuis_op(w["datum"], lid["team"]):
-        opbouw["speciaal komen"] = config["punten"]["speciaal"]
-    volgorde, team = config["volgorde"], programma.team(w)
-    if (plek["soort"] == "F" and team in volgorde and lid["team"] in volgorde
+        if zwaarte["geen_thuiswedstrijd"]:
+            opbouw["speciaal komen"] = zwaarte["geen_thuiswedstrijd"]
+    elif zwaarte["niet_aansluitend"] and not aansluitend(lid, plek, programma):
+        opbouw["niet aansluitend"] = zwaarte["niet_aansluitend"]
+    volgorde, team = programma.config["volgorde"], programma.team(w)
+    if (plek["soort"] == "F" and zwaarte["ouder_team"] and team in volgorde and lid["team"] in volgorde
             and volgorde.index(team) > volgorde.index(lid["team"])):
-        opbouw["ouder team"] = config["punten"]["ouder"]
+        opbouw["ouder team"] = zwaarte["ouder_team"]
+    if (teveel := sum(opbouw.values()) - MAXIMUM) > 0:
+        opbouw["maximum 3"] = -teveel
     return opbouw
 
 

@@ -66,6 +66,22 @@ def maak_app(dienst):
     def wedstrijden():
         return doe(dienst.haal_wedstrijden, *gegevens("start", "eind"))
 
+    @app.post("/api/wedstrijd")
+    def wedstrijd():
+        return doe(dienst.zet_wedstrijd, *gegevens("id", "datum", "tijd"))
+
+    @app.post("/api/wedstrijd/herstel")
+    def wedstrijd_herstel():
+        return doe(dienst.herstel_wedstrijd, *gegevens("id"))
+
+    @app.post("/api/zwaarte")
+    def zwaarte():
+        return doe(dienst.zet_zwaarte, *gegevens("soort", "veld", "waarde"))
+
+    @app.post("/api/zwaarte/herstel")
+    def zwaarte_herstel():
+        return doe(dienst.herstel_zwaarte)
+
     @app.post("/api/leden")
     def leden():
         bestand = request.files.get("bestand")

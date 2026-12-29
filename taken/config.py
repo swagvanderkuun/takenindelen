@@ -6,7 +6,13 @@ from .teams import sleutel
 
 REGELVELDEN = ("doet_taken", "tafelen", "fluiten", "voorkeur", "eigen_tafelen")
 VOORKEUREN = ("fluiten", "tafelen", "geen")
-
+# Zwaarte van een taak per situatie, apart voor fluiten (F) en tafelen (T).
+# Elke taak telt minstens 1 en hoogstens 3.
+ZWAARTEVELDEN = {"F": ("geen_thuiswedstrijd", "niet_aansluitend", "ouder_team"),
+                 "T": ("geen_thuiswedstrijd", "niet_aansluitend")}
+ZWAARTEN = (1, 1.5, 2, 2.5, 3)
+BASIS, MAXIMUM = 100, 300  # in honderdsten
+SOORTNAMEN = {"F": "fluiten", "T": "tafelen"}
 
 class ConfigFout(ValueError):
     pass
@@ -35,6 +41,16 @@ def controleer_waarde(veld, waarde):
         raise ConfigFout(f"Onbekende regel '{veld}'")
 
 
+def controleer_zwaarte(waarde):
+    if isinstance(waarde, bool) or waarde not in ZWAARTEN:
+        raise ConfigFout("Kies een zwaarte van 1, 1,5, 2, 2,5 of 3")
+
+
+def toeslag(zwaarte):
+    """Wat een situatie boven de basis van 1 punt telt, in honderdsten."""
+    return round(zwaarte * 100) - BASIS
+
+
 STANDAARD = Path(__file__).resolve().parent.parent / "config.toml"
 
 
@@ -47,6 +63,16 @@ def laad(pad=STANDAARD):
     except tomllib.TOMLDecodeError as e:
         raise ConfigFout(f"{pad} is niet leesbaar: {e}")
     return verwerk(ruw)
+
+
+def _zwaarte(ruw, soort, veld):
+    pad = f"punten.{SOORTNAMEN[soort]}.{veld}"
+    waarde = _haal(ruw, pad)
+    try:
+        controleer_zwaarte(waarde)
+    except ConfigFout as e:
+        raise ConfigFout(f"config.toml: '{pad}': {e}")
+    return toeslag(waarde)
 
 
 def verwerk(ruw):
@@ -97,10 +123,7 @@ def verwerk(ruw):
             "rekentijd": float(getal("tijden.rekentijd_seconden", 1)),
             "knopen": int(getal("tijden.max_knopen", 1)),
         },
-        # punten in honderdsten
-        "punten": {
-            "basis": round(getal("punten.basis") * 100),
-            "speciaal": round(getal("punten.toeslag_speciaal_komen") * 100),
-            "ouder": round(getal("punten.toeslag_ouder_team") * 100),
-        },
+        # toeslagen boven de basis, in honderdsten
+        "punten": {soort: {veld: _zwaarte(ruw, soort, veld) for veld in velden}
+                   for soort, velden in ZWAARTEVELDEN.items()},
     }

@@ -4,6 +4,7 @@ const VELDEN = [["doet_taken", "Doet taken"], ["tafelen", "Mag tafelen"], ["flui
   ["voorkeur", "Voorkeur"], ["eigen_tafelen", "Tafelen bij eigen wedstrijd"]];
 const HERKOMST = {team: "team", excel: "Excel", eigen: "zelf aangepast", app: "in de app toegevoegd"};
 let S = null, tab = "start", wisselBron = null, openLid = null, weergave = "alle", uitgesloten = new Set(), kort = false;
+let bewerkWed = null, toonWedstrijden = false;
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -53,6 +54,22 @@ function teken() {
 }
 
 /* ---------- gegevens ---------- */
+function tekenWedstrijden() {
+  const rij = w => {
+    const nu = w.id === bewerkWed;
+    const dag = nu ? `<input type="date" name="datum" form="wedform" required value="${esc(w.datum)}" min="${esc(S.periode.start)}" max="${esc(S.periode.eind)}">` : esc(w.datum);
+    const tijd = nu ? `<input type="time" name="tijd" form="wedform" required value="${esc(w.tijd)}">`
+      : w.tijd === "00:00" ? '<span class="fout">onbekend</span>' : esc(w.tijd);
+    const knoppen = nu ? `<button class="hoofd" form="wedform">Opslaan</button> <button data-wedstop>Annuleren</button>`
+      : w.status === "Final" ? "" : `<button data-wedwijzig="${esc(w.id)}">Wijzig</button>`;
+    return `<tr><td>${dag}</td><td>${tijd}</td><td>${w.thuis ? "thuis" : "uit"}</td><td>${esc(w.team)}</td><td>${esc(w.tegenstander)}</td><td>${esc(w.thuis ? w.veld : "")}</td>
+      <td>${esc(w.status)}${w.aangepast ? ' <span class="label eigen">aangepast</span>' : ""}</td><td>${knoppen}</td></tr>`;
+  };
+  return `<details id="wedstrijdlijst" ${toonWedstrijden ? "open" : ""}><summary>Alle wedstrijden (datum en tijd aanpassen)</summary>
+    <form id="wedform"></form>
+    <table><tr><th>Datum</th><th>Tijd</th><th></th><th>Team</th><th>Tegenstander</th><th>Veld</th><th>Status</th><th></th></tr>${S.wedstrijden.map(rij).join("")}</table></details>`;
+}
+
 function bevindingen() {
   if (!S.ledenbestand && !S.leden.length) return "";
   if (!S.bevindingen.length) return `<p class="goed">Niets bijzonders gevonden in de ledenlijst.</p>`;
@@ -72,8 +89,10 @@ function tekenStart() {
     </form>
     ${p.opgehaald ? `<p class="zacht">${S.wedstrijden.length} wedstrijden (${thuis} thuis), opgehaald ${esc(p.opgehaald)}.</p>` : ""}
     ${S.meldingen.map(m => `<p class="fout">${esc(m.tekst)}${m.vervallen.length ? "<br>Voldoet niet meer: " + esc(m.vervallen.join("; ")) : ""}</p>`).join("")}
-    ${S.wedstrijden.length ? `<details><summary>Alle wedstrijden</summary><table><tr><th>Datum</th><th>Tijd</th><th></th><th>Team</th><th>Tegenstander</th><th>Veld</th><th>Status</th></tr>${
-      S.wedstrijden.map(w => `<tr><td>${esc(w.datum)}</td><td>${w.tijd === "00:00" ? '<span class="fout">onbekend</span>' : esc(w.tijd)}</td><td>${w.thuis ? "thuis" : "uit"}</td><td>${esc(w.team)}</td><td>${esc(w.tegenstander)}</td><td>${esc(w.thuis ? w.veld : "")}</td><td>${esc(w.status)}</td></tr>`).join("")}</table></details>` : ""}
+    ${S.wedstrijd_meldingen.map(m => `<p class="fout">${esc(m.tekst)} <button data-wedherstel="${esc(m.id)}">Terugzetten</button></p>`).join("")}
+    ${S.wedstrijden.filter(w => w.aangepast).map(w => `<p class="aangepast"><span class="label eigen">aangepast</span> ${esc(w.team)}: ${esc(w.datum)} ${esc(w.tijd)}
+      <span class="zacht">(was ${esc(w.aangepast.datum)} ${esc(w.aangepast.tijd)})</span> <button data-wedherstel="${esc(w.id)}">Terugzetten</button></p>`).join("")}
+    ${S.wedstrijden.length ? tekenWedstrijden() : ""}
   </section>
   <section><h2>2. Ledenlijst</h2>
     <form id="leden" class="rij"><input type="file" name="bestand" accept=".xlsx" required><button class="hoofd">Inlezen</button></form>
@@ -160,10 +179,31 @@ function tekenNieuwLid() {
     <p class="zacht">Met 0 eerdere beurten krijgt een nieuw lid als eerste taken. Vul halverwege het seizoen een vergelijkbaar aantal in als de rest. Het Excel-bestand verandert niet.</p></details>`;
 }
 
+const ZWAARTE = [["geen_thuiswedstrijd", "Geen eigen thuiswedstrijd die dag"],
+  ["niet_aansluitend", "Wel thuiswedstrijd, taak niet aansluitend"], ["ouder_team", "Fluiten bij een ouder team"]];
+
+function tekenZwaarte() {
+  const cel = (soort, veld) => veld in S.zwaarte[soort]
+    ? `<select data-zw="${soort}" data-zwveld="${veld}" aria-label="${soort === "F" ? "Fluiten" : "Tafelen"}: ${veld}">${[1, 1.5, 2, 2.5, 3].map(z =>
+      `<option value="${z}" ${z === S.zwaarte[soort][veld] ? "selected" : ""}>${getal(z)}</option>`).join("")}</select>`
+    : "–";
+  const plaats = S.prioriteiten.findIndex(p => p.id === "eerlijk");
+  const uitleg = S.prioriteiten[plaats].aan
+    ? `<p class="zacht">De zwaarte telt mee via de prioriteit "${esc(S.prioriteiten[plaats].naam)}", nu op plaats ${plaats + 1}. Zet die hoger als je er meer van wilt merken.</p>`
+    : `<p class="fout">De prioriteit "${esc(S.prioriteiten[plaats].naam)}" staat uit, dus de zwaarte verandert de indeling nu niet.</p>`;
+  return `<section id="zwaarte"><h2>Zwaarte van taken</h2>${uitleg}
+    <table><tr><th>Zwaarte van de taak bij</th><th>Fluiten</th><th>Tafelen</th></tr><tr><th>Een gewone taak</th><td>1</td><td>1</td></tr>${
+      ZWAARTE.map(([v, t]) => `<tr><th>${t}</th><td>${cel("F", v)}</td><td>${cel("T", v)}</td></tr>`).join("")}</table>
+    <p class="zacht">Gelden twee situaties tegelijk, dan tellen de extra's op, tot hoogstens 3. Aansluitend is: hooguit ${S.aansluitend_minuten} minuten tussen de taak en de eigen thuiswedstrijd. Definitieve speeldagen houden hun punten.</p>
+    <div class="rij"><button data-zwherstel ${S.zwaarte_aangepast ? "" : "disabled"}>Terug naar beginwaarden</button>
+    ${S.voorstel?.verouderd_door.includes("zwaarte") ? '<span class="fout">Het voorstel is met een andere zwaarte gemaakt; deel opnieuw in op het tabblad Indeling.</span>' : ""}</div></section>`;
+}
+
 function tekenRegels() {
   return `<section><h2>Regels per team</h2><p class="zacht">De standaard voor elk lid van het team.</p>
     <table><tr><th>Team</th>${VELDEN.map(([, t]) => `<th>${t}</th>`).join("")}</tr>
     ${S.teams.map(t => `<tr><th>${esc(t.naam)}</th>${VELDEN.map(([v]) => `<td>${invoer(v, t.regels[v], `data-team="${esc(t.sleutel)}"`)}</td>`).join("")}</tr>`).join("")}</table></section>
+  ${tekenZwaarte()}
   <section><h2>Leden</h2>
     <p class="zacht">Klik op een naam om de regels te bekijken of aan te passen. Een eigen aanpassing gaat voor Excel, Excel gaat voor het team.</p>
     ${tekenNieuwLid()}${tekenOverzicht()}
@@ -193,7 +233,7 @@ function tekenDag(dag) {
     ${vergrendeld ? `<span class="label">definitief</span> <button data-heropen="${dag}">Heropenen</button>` : ""}</div>
     ${ids.map(id => {
       const w = S.wedstrijden.find(w => w.id === id) || {tijd: plekken.find(p => p.wedstrijd === id).tijd, team: "?", veld: "", tegenstander: ""};
-      return `<div class="wedstrijd"><div><strong>${w.tijd === "00:00" ? "tijd onbekend" : esc(w.tijd)}</strong><br>${esc(w.team)}<br><span class="zacht">${esc(w.veld)}</span></div>
+      return `<div class="wedstrijd"><div><strong>${w.tijd === "00:00" ? "tijd onbekend" : esc(w.tijd)}</strong>${w.aangepast ? ` <span class="label eigen" title="was ${esc(w.aangepast.datum)} ${esc(w.aangepast.tijd)}">aangepast</span>` : ""}<br>${esc(w.team)}<br><span class="zacht">${esc(w.veld)}</span></div>
         ${[["F", "Scheidsrechters"], ["T", "Tafel"]].map(([soort, titel]) => `<div><strong>${titel}</strong>${plekken.filter(p => p.wedstrijd === id && p.soort === soort).map(p => tekenPlek(p, vergrendeld)).join("")}</div>`).join("")}</div>`;
     }).join("")}</section>`;
 }
@@ -221,7 +261,7 @@ function tekenIndeling() {
       <td><button data-omhoog="${i}" ${i ? "" : "disabled"}>↑</button> <button data-omlaag="${i}" ${i < S.prioriteiten.length - 1 ? "" : "disabled"}>↓</button></td></tr>`).join("")}</table>
     <div class="rij"><button class="hoofd" id="maak">${S.voorstel ? "Opnieuw indelen" : "Maak voorstel"}</button>
     <button id="ongedaan" ${S.kan_ongedaan ? "" : "disabled"}>Ongedaan maken</button>
-    ${S.voorstel?.verouderd ? '<span class="fout">Dit voorstel is gemaakt met een eerdere volgorde.</span>' : ""}
+    ${S.voorstel?.verouderd ? `<span class="fout">Sinds dit voorstel gewijzigd: ${esc(S.voorstel.verouderd_door.join(", "))}. Deel opnieuw in om dat mee te nemen.</span>` : ""}
     ${S.voorstel && !S.voorstel.optimaal ? '<span class="fout">Mogelijk niet optimaal (rekenlimiet bereikt).</span>' : ""}</div></section>`;
   if (!S.voorstel) return prio + `<section>Er is nog geen voorstel.</section>`;
   const dagen = [...new Set(S.plekken.map(p => p.datum))];
@@ -311,6 +351,10 @@ document.addEventListener("click", e => {
   else if (b.id === "maak") actie("/api/voorstel", {}, "Bezig met indelen, dit kan ongeveer anderhalve minuut duren…").then(() => { tab = "indeling"; teken(); });
   else if (b.id === "ongedaan") actie("/api/ongedaan", {});
   else if (b.id === "stopwissel") { wisselBron = null; teken(); }
+  else if (d.wedwijzig) { bewerkWed = d.wedwijzig; teken(); }
+  else if (d.wedstop !== undefined) { bewerkWed = null; teken(); }
+  else if (d.wedherstel) actie("/api/wedstrijd/herstel", {id: d.wedherstel});
+  else if (d.zwherstel !== undefined) actie("/api/zwaarte/herstel", {});
   else if (d.weergave) { weergave = d.weergave; teken(); }
   else if (d.openlid) { openLid = openLid === d.openlid ? null : d.openlid; teken(); }
   else if (d.verwijder) vraagVerwijderen(d.verwijder);
@@ -342,6 +386,7 @@ document.addEventListener("change", e => {
   if (el.id === "kort") { kort = el.checked; teken(); }
   else if (d.pubdag) { el.checked ? uitgesloten.delete(d.pubdag) : uitgesloten.add(d.pubdag); teken(); }
   else if (d.aan) actie("/api/prioriteiten", {prioriteiten: S.prioriteiten.map(p => ({id: p.id, aan: p.id === d.aan ? el.checked : p.aan}))});
+  else if (d.zw) actie("/api/zwaarte", {soort: d.zw, veld: d.zwveld, waarde: Number(el.value)}).catch(() => teken());
   else if (d.veld) {
     let waarde = el.type === "checkbox" ? el.checked : el.value;
     if (d.veld === "fluiten" || d.veld === "bezet") {
@@ -357,9 +402,13 @@ document.addEventListener("submit", e => {
   e.preventDefault();
   const f = new FormData(e.target);
   if (e.target.id === "periode") actie("/api/wedstrijden", {start: f.get("start"), eind: f.get("eind")}, "Wedstrijden ophalen…");
+  else if (e.target.id === "wedform") actie("/api/wedstrijd", {id: bewerkWed, datum: f.get("datum"), tijd: f.get("tijd")})
+    .then(() => { bewerkWed = null; teken(); }, () => {});
   else if (e.target.id === "leden") actie("/api/leden", f, "Ledenlijst inlezen…");
   else if (e.target.id === "nieuwlid") actie("/api/lid", {naam: f.get("naam"), team: f.get("team"), bank: f.get("bank"),
     taken: f.has("taken"), eerdere: f.get("eerdere")}).then(() => melding(`${f.get("naam").trim()} is toegevoegd.`), () => {});
 });
+
+document.addEventListener("toggle", e => { if (e.target.id === "wedstrijdlijst") toonWedstrijden = e.target.open; }, true);
 
 api("/api/staat").then(s => { S = s; teken(); });

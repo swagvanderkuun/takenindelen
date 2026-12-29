@@ -46,12 +46,20 @@ Dat bestand bevat ledengegevens.
 
 1. **Gegevens:** kies de periode, haal de wedstrijden op en lees de ledenlijst in.
    Fouten in de lijst moeten eerst zijn opgelost.
+   Wijkt een datum of tijd af van basketball.nl, open dan **Alle wedstrijden** en kies
+   **Wijzig**. Dat kan voor thuis- en uitwedstrijden binnen de opgehaalde periode; een
+   definitieve speeldag heropen je eerst. **Terugzetten** herstelt de oorspronkelijke tijd.
+   De aanpassing blijft bij opnieuw ophalen. Verandert basketball.nl de wedstrijd daarna
+   zelf, dan zie je dat.
 2. **Regels:** pas zo nodig de regels per team aan. Onder **Leden** zie je alle leden,
    of met **Met uitzonderingen** alleen wie afwijkt van het team, met de herkomst
    (Excel, zelf aangepast of in de app toegevoegd). Klik op een naam om de regels
    van dat lid aan te passen. Met **Lid toevoegen** zet je er iemand bij; zo'n lid
    kun je daar ook weer verwijderen. Excel verandert niet. Staat de naam later ook
    in Excel, dan geldt Excel.
+   Onder **Zwaarte van taken** stel je in hoeveel punten fluiten en tafelen tellen, met
+   een keuze uit 1, 1,5, 2, 2,5 of 3 voor geen eigen thuiswedstrijd, niet aansluitend en
+   fluiten bij een ouder team. Een gewone taak telt 1, een taak hooguit 3. De zwaarte telt mee via de prioriteit "Punten eerlijk verdelen".
 3. **Indeling:** zet de prioriteiten op volgorde en maak een voorstel (ongeveer anderhalve minuut rekenen).
    Klik op een naam om iemand anders te kiezen. Klik daarna op **Alles definitief maken**;
    open plekken en afwijkingen bevestig je in één keer. Met **Heropenen** pas je één dag aan.

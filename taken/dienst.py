@@ -1,9 +1,10 @@
 """Alles wat de app doet, los van de webinterface."""
 import copy
 import datetime as dt
+import re
 
 from . import foys, leden as L, regels as R, solver as S
-from .config import ConfigFout, controleer_waarde
+from .config import BASIS, ConfigFout, ZWAARTEVELDEN, controleer_waarde, controleer_zwaarte, toeslag
 from .teams import sleutel as teamsleutel
 
 MAX_ONGEDAAN = 100
@@ -20,9 +21,126 @@ class Dienst:
         self.http = http or foys._http
 
     # ---------- basisgegevens ----------
-    def _wedstrijden(self):
+    def _bron(self):
+        """De wedstrijden zoals basketball.nl ze gaf."""
         return self.opslag.lees("wedstrijden", {"lijst": [], "opgehaald": None,
                                                 "start": None, "eind": None, "meldingen": []})
+
+    def _verplaatsingen(self):
+        return self.opslag.lees("wedstrijd_aanpassingen", {})
+
+    @staticmethod
+    def _effectief(lijst, verplaatsingen):
+        """De lijst met eigen datum en tijd eroverheen; 'aangepast' bewaart de oorspronkelijke."""
+        uit = []
+        for w in lijst:
+            a = verplaatsingen.get(w["id"])
+            if a:
+                w = {**w, "datum": a["datum"], "tijd": a["tijd"],
+                     "aangepast": {"datum": w["datum"], "tijd": w["tijd"]}}
+            uit.append(w)
+        return sorted(uit, key=lambda w: (w["datum"], w["tijd"], w["veld"], w["id"]))
+
+    def _wedstrijden(self):
+        """De wedstrijden waarmee de app werkt: bron plus aanpassingen."""
+        bron = self._bron()
+        lijst = self._effectief(bron["lijst"], self._verplaatsingen())
+        # verplaatst tot buiten de opgehaalde periode: telt niet mee
+        lijst = [w for w in lijst if "aangepast" not in w or bron["start"] <= w["datum"] <= bron["eind"]]
+        return {**bron, "lijst": lijst}
+
+    def wedstrijd_meldingen(self):
+        bron = self._bron()
+        per_id = {w["id"]: w for w in bron["lijst"]}
+        uit = []
+        for wid, a in self._verplaatsingen().items():
+            w = per_id.get(wid)
+            if not w:
+                continue
+            eigen, nu, toen = (a["datum"], a["tijd"]), (w["datum"], w["tijd"]), (a["bron_datum"], a["bron_tijd"])
+            if nu != toen and nu != eigen:
+                uit.append({"id": wid, "tekst":
+                            f"{w['team']}: basketball.nl heeft nu {nu[0]} {nu[1]} (eerder {toen[0]} {toen[1]}); "
+                            f"jouw aanpassing naar {eigen[0]} {eigen[1]} geldt nog"})
+            if not bron["start"] <= a["datum"] <= bron["eind"]:
+                uit.append({"id": wid, "tekst":
+                            f"{w['team']}: verplaatst naar {eigen[0]}, buiten de opgehaalde periode; "
+                            "deze wedstrijd telt nu niet mee"})
+        return uit
+
+    def _dag_vrij(self, *datums):
+        definitief = self._definitief()
+        for d in datums:
+            if d in definitief:
+                raise Gebruikersfout(f"Speeldag {d} is definitief; heropen die eerst op het tabblad Indeling")
+
+    def _bronwedstrijd(self, wid):
+        w = next((w for w in self._bron()["lijst"] if w["id"] == wid), None)
+        if w is None:
+            raise Gebruikersfout("Onbekende wedstrijd")
+        return w
+
+    def zet_wedstrijd(self, wid, datum, tijd):
+        bron = self._bron()
+        w = self._bronwedstrijd(wid)
+        if w["status"] == "Final":
+            raise Gebruikersfout("Deze wedstrijd is al gespeeld")
+        try:
+            if not re.fullmatch(r"\d{4}-\d\d-\d\d", datum):
+                raise ValueError
+            dt.date.fromisoformat(datum)
+        except (TypeError, ValueError):
+            raise Gebruikersfout("Ongeldige datum")
+        if not isinstance(tijd, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", tijd):
+            raise Gebruikersfout("Ongeldige tijd: gebruik uu:mm")
+        if not bron["start"] <= datum <= bron["eind"]:
+            raise Gebruikersfout(f"{datum} valt buiten de opgehaalde periode ({bron['start']} t/m {bron['eind']}); "
+                                 "haal eerst een ruimere periode op")
+        eigen = self._verplaatsingen()
+        oud = eigen.get(wid, w)["datum"]
+        self._dag_vrij(oud, datum)
+        if (datum, tijd) == (w["datum"], w["tijd"]):
+            eigen.pop(wid, None)
+        else:
+            eigen[wid] = {"datum": datum, "tijd": tijd, "bron_datum": w["datum"], "bron_tijd": w["tijd"]}
+        self.opslag.schrijf(wedstrijd_aanpassingen=eigen)
+
+    def herstel_wedstrijd(self, wid):
+        w = self._bronwedstrijd(wid)
+        eigen = self._verplaatsingen()
+        if wid not in eigen:
+            raise Gebruikersfout("Deze wedstrijd is niet aangepast")
+        self._dag_vrij(eigen[wid]["datum"], w["datum"])
+        del eigen[wid]
+        self.opslag.schrijf(wedstrijd_aanpassingen=eigen)
+
+    # ---------- zwaarte van taken ----------
+    def _zwaarte(self):
+        uit = {soort: dict(v) for soort, v in self.config["punten"].items()}
+        opgeslagen = self.opslag.lees("zwaarte", {})
+        for soort, velden in ZWAARTEVELDEN.items():
+            for veld in velden:
+                waarde = opgeslagen.get(soort, {}).get(veld)
+                try:
+                    controleer_zwaarte(waarde)
+                except ConfigFout:
+                    continue  # niet ingesteld: de beginwaarde geldt
+                uit[soort][veld] = toeslag(waarde)
+        return uit
+
+    def zet_zwaarte(self, soort, veld, waarde):
+        if soort not in ZWAARTEVELDEN or veld not in ZWAARTEVELDEN[soort]:
+            raise Gebruikersfout("Onbekende zwaarte")
+        try:
+            controleer_zwaarte(waarde)
+        except ConfigFout as e:
+            raise Gebruikersfout(str(e))
+        eigen = self.opslag.lees("zwaarte", {})
+        eigen.setdefault(soort, {})[veld] = waarde
+        self.opslag.schrijf(zwaarte=eigen)
+
+    def herstel_zwaarte(self):
+        self.opslag.schrijf(zwaarte={})
 
     def _leden(self):
         """Leden uit Excel, aangevuld met de in de app toegevoegde leden."""
@@ -61,7 +179,7 @@ class Dienst:
         return self.opslag.lees("prioriteiten") or S.standaard_prioriteiten()
 
     def _programma(self):
-        return R.Programma(self._wedstrijden()["lijst"], self.config)
+        return R.Programma(self._wedstrijden()["lijst"], self.config, self._zwaarte())
 
     def _plekken(self, programma=None):
         """Plekken van geplande thuiswedstrijden plus alles op definitieve dagen."""
@@ -81,7 +199,7 @@ class Dienst:
             raise Gebruikersfout("Ongeldige periode: vul twee datums in")
         if b < a:
             raise Gebruikersfout("Ongeldige periode: de einddatum ligt voor de begindatum")
-        oud = self._wedstrijden()
+        oud = self._bron()
         had_eerder = [w for w in oud["lijst"] if start <= w["datum"] <= eind]
         try:
             nieuw = foys.haal_wedstrijden(self.config["vereniging"], start, eind, http=self.http)
@@ -90,8 +208,13 @@ class Dienst:
         except foys.BronFout as e:
             wanneer = f" De wedstrijden van {oud['opgehaald']} zijn behouden." if oud["lijst"] else ""
             raise Gebruikersfout(f"{e}.{wanneer}")
-        meldingen = self._wijzigingen(had_eerder, nieuw)
-        self.opslag.schrijf(wedstrijden={
+        eigen = self._verplaatsingen()
+        oud_effectief = self._effectief(had_eerder, eigen)
+        nu = {w["id"]: (w["datum"], w["tijd"]) for w in nieuw}
+        # heeft de bron nu dezelfde datum en tijd, dan is de aanpassing niet meer nodig
+        eigen = {k: a for k, a in eigen.items() if nu.get(k) != (a["datum"], a["tijd"])}
+        meldingen = self._wijzigingen(oud_effectief, self._effectief(nieuw, eigen))
+        self.opslag.schrijf(wedstrijd_aanpassingen=eigen, wedstrijden={
             "lijst": nieuw, "start": start, "eind": eind, "meldingen": meldingen,
             "opgehaald": dt.datetime.now().strftime("%d-%m-%Y %H:%M")})
         # regels controleren tegen het nieuwe programma
@@ -99,7 +222,7 @@ class Dienst:
             m["vervallen"] = [f"{p['naam']}: {', '.join(p['afwijkingen'])}"
                               for p in self.ingevulde_plekken()
                               if p["wedstrijd"] == m["id"] and p["afwijkingen"]]
-        w = self._wedstrijden()
+        w = self._bron()
         w["meldingen"] = meldingen
         self.opslag.schrijf(wedstrijden=w)
 
@@ -307,7 +430,7 @@ class Dienst:
         voorstel = {
             "toewijzingen": {p: {"lid": k, "vast": bool(k) and vast.get(p) == k}
                              for p, k in uitkomst.items() if p not in gesloten},
-            "prioriteiten": self.prioriteiten(), "optimaal": optimaal}
+            "prioriteiten": self.prioriteiten(), "optimaal": optimaal, **self._gemaakt_met()}
         self.opslag.schrijf(voorstel=voorstel, vorig=self._voorstel(), ongedaan=[])
 
     def kies_voorstel(self, keuze):
@@ -318,6 +441,29 @@ class Dienst:
             self.opslag.schrijf(voorstel=vorig, vorig=None, ongedaan=[])
         else:
             self.opslag.schrijf(vorig=None)
+
+    def _gemaakt_met(self):
+        """Waarmee een voorstel is gemaakt, om te zien of het verouderd is."""
+        return {"zwaarte": self._zwaarte(), "aangepast": sorted(self._verplaatsingen()),
+                "tijden": {w["id"]: [w["datum"], w["tijd"]] for w in self._wedstrijden()["lijst"]}}
+
+    def _verouderd_door(self, voorstel):
+        door = []
+        if voorstel.get("prioriteiten") != self.prioriteiten():
+            door.append("volgorde")
+        gebruikt = voorstel.get("zwaarte", self.config["punten"])
+        if any(gebruikt.get(s, {}).get(v) != w for s, z in self._zwaarte().items() for v, w in z.items()):
+            door.append("zwaarte")
+        eigen = self._verplaatsingen()
+        tijden = voorstel.get("tijden")
+        if tijden is None:  # voorstel van voor deze mogelijkheid
+            anders = bool(eigen)
+        else:
+            nu = self._gemaakt_met()["tijden"]
+            anders = any(tijden.get(k) != nu.get(k) for k in set(voorstel.get("aangepast", [])) | set(eigen))
+        if anders:
+            door.append("wedstrijdtijden")
+        return door
 
     # ---------- handmatig ----------
     def _bewerkbaar(self, *plek_ids):
@@ -402,6 +548,8 @@ class Dienst:
                 rij["naam"] = (opgeslagen or {}).get("naam") or verwijderd.get(k, k)
                 rij["afwijkingen"] = ["staat niet meer in de ledenlijst"]
             if opgeslagen and k:
+                if rij["punten"] != opgeslagen["punten"]:  # zwaarte is sindsdien gewijzigd
+                    rij["opbouw"] = {"vastgelegd": opgeslagen["punten"]}
                 rij["punten"] = opgeslagen["punten"]
                 rij["naam"] = opgeslagen["naam"]
             if not k and self._voorstel():
@@ -515,7 +663,8 @@ class Dienst:
         definitief = self._definitief()
         if dag not in definitief:
             raise Gebruikersfout("Deze dag is niet definitief")
-        voorstel = self._voorstel() or {"toewijzingen": {}, "prioriteiten": self.prioriteiten(), "optimaal": True}
+        voorstel = self._voorstel() or {"toewijzingen": {}, "prioriteiten": self.prioriteiten(),
+                                        "optimaal": True, **self._gemaakt_met()}
         for pid, p in definitief.pop(dag)["plekken"].items():
             voorstel["toewijzingen"][pid] = {"lid": p["lid"], "vast": bool(p["lid"])}
         self.opslag.schrijf(definitief=definitief, voorstel=voorstel, ongedaan=[], vorig=None)
@@ -556,7 +705,12 @@ class Dienst:
             "prioriteiten": [{**p, "naam": S.PRIORITEITEN[p["id"]]} for p in self.prioriteiten()],
             "voorstel": voorstel and {
                 "optimaal": voorstel.get("optimaal", True),
-                "verouderd": voorstel.get("prioriteiten") != self.prioriteiten()},
+                "verouderd": bool(door := self._verouderd_door(voorstel)),
+                "verouderd_door": door},
+            "wedstrijd_meldingen": self.wedstrijd_meldingen(),
+            "aansluitend_minuten": self.config["tijden"]["aansluitend"],
+            "zwaarte": {s: {v: (BASIS + w) / 100 for v, w in z.items()} for s, z in self._zwaarte().items()},
+            "zwaarte_aangepast": self._zwaarte() != self.config["punten"],
             "plekken": plekken,
             "overzicht": self.puntenoverzicht(plekken),
             "vergelijking": self.vergelijking(),

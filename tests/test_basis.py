@@ -15,7 +15,9 @@ V = CONFIG["vereniging"]
 
 
 @pytest.mark.parametrize("breek, tekst", [
-    (lambda c: c.pop("punten"), "punten.basis"),
+    (lambda c: c.pop("punten"), "punten.fluiten.geen_thuiswedstrijd"),
+    (lambda c: c["punten"]["tafelen"].update(geen_thuiswedstrijd=0.5), "punten.tafelen.geen_thuiswedstrijd"),
+    (lambda c: c["punten"]["fluiten"].update(ouder_team=3.5), "punten.fluiten.ouder_team"),
     (lambda c: c["tijden"].update(reistijd_minuten=-1), "reistijd"),
     (lambda c: c["teams"]["M18-1"].pop("fluiten"), "fluiten"),
     (lambda c: c["teams"]["M18-1"].update(voorkeur="soms"), "voorkeur"),
